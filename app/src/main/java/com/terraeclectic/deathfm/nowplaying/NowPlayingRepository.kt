@@ -23,8 +23,8 @@ import java.time.format.DateTimeFormatter
  * Polls a station's now-playing JSON endpoint (the same one the death.fm
  * player page itself calls every 30s) and exposes the result as a
  * [StateFlow]. [PlaybackService][com.terraeclectic.deathfm.playback.PlaybackService]
- * feeds this into the MediaSession's metadata; the Compose UI and the
- * Last.fm scrobbler both just observe [nowPlaying].
+ * feeds this into the MediaSession's metadata; the Compose UI also just
+ * observes [nowPlaying].
  */
 class NowPlayingRepository(
     private val station: Station,

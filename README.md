@@ -21,9 +21,7 @@ There's no Play Store listing yet (coming soon), so for now:
 2. If prompted, allow your browser to install unknown apps (Android will ask
    the first time you open a downloaded APK).
 3. Open the downloaded APK and install it.
-4. Launch the app. Optionally, open Settings and tap Connect to link your
-   Last.fm account for scrobbling - no account registration needed, just
-   Last.fm's normal browser-approval flow.
+4. Launch the app.
 
 ## Developing
 
@@ -43,8 +41,8 @@ file-by-file notes, backing API reference, and release process.
   desktop app's `NowPlayingService.cs` works around - ExoPlayer's own
   retry/backoff handles ordinary transient errors, but not necessarily a
   soft stall where the connection stays open without data flowing.
-- The Settings screen only covers Last.fm credentials - no equivalent yet of
-  the desktop app's "start with system"/notification behavior toggles.
+- There is no Settings screen - no equivalent yet of the desktop app's
+  "start with system"/notification behavior toggles.
 - No Discord Rich Presence - unlike the desktop app, there's no local RPC
   pipe to talk to on Android, so it's out of scope here entirely.
 

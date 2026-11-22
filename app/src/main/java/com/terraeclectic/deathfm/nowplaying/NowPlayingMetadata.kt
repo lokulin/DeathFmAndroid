@@ -6,9 +6,7 @@ package com.terraeclectic.deathfm.nowplaying
  * Unlike the Windows app (which DOM-scrapes the player page and never learns
  * a real track length), this hits the JSON endpoint the page itself calls
  * and gets [lengthMs] directly - enough to compute real elapsed/remaining
- * position and to scrobble against Last.fm's actual "half the track or 4
- * minutes, whichever is shorter" rule instead of the desktop app's
- * 30-second wall-clock proxy.
+ * position.
  *
  * [elapsedAtFetchMs]/[fetchedAtDeviceMs] deliberately avoid trusting the
  * station's own "PlayStart"/"SystemTime" fields as absolute timestamps -

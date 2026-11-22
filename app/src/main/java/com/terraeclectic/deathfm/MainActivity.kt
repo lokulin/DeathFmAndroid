@@ -21,8 +21,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.terraeclectic.deathfm.lastfm.LastFmClient
-import com.terraeclectic.deathfm.lastfm.LastFmCredentials
 import com.terraeclectic.deathfm.playback.PlaybackService
 import com.terraeclectic.deathfm.playback.PlaybackService.Companion.EXTRA_ASIN
 import com.terraeclectic.deathfm.playback.PlaybackService.Companion.EXTRA_ELAPSED_AT_FETCH_MS
@@ -31,10 +29,8 @@ import com.terraeclectic.deathfm.playback.PlaybackService.Companion.EXTRA_LENGTH
 import com.terraeclectic.deathfm.playback.Stations
 import com.terraeclectic.deathfm.queueplayed.QueueEntry
 import com.terraeclectic.deathfm.queueplayed.QueuePlayedRepository
-import com.terraeclectic.deathfm.ui.LastFmConnectionState
 import com.terraeclectic.deathfm.ui.PlayerScreen
 import com.terraeclectic.deathfm.ui.QueuePlayedScreen
-import com.terraeclectic.deathfm.ui.SettingsScreen
 import com.terraeclectic.deathfm.ui.theme.DeathFmTheme
 import androidx.lifecycle.lifecycleScope
 import com.terraeclectic.deathfm.wishlist.WishlistEntry
@@ -42,12 +38,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-private enum class AppScreen { PLAYER, SETTINGS, QUEUE_PLAYED }
+private enum class AppScreen { PLAYER, QUEUE_PLAYED }
 
 /**
- * Hosts a [MediaController] connected to [PlaybackService] and three Compose
- * screens (player / settings / queue+played) flipped between with plain
- * local state - this is a skeleton, not attempting a nav-graph for three
+ * Hosts a [MediaController] connected to [PlaybackService] and two Compose
+ * screens (player / queue+played) flipped between with plain
+ * local state - this is a skeleton, not attempting a nav-graph for two
  * screens.
  *
  * FragmentActivity rather than plain ComponentActivity - PlayerScreen's Cast
@@ -102,19 +98,6 @@ class MainActivity : FragmentActivity() {
                 var playedEntries by remember { mutableStateOf<List<QueueEntry>>(emptyList()) }
                 var queuePlayedLoading by remember { mutableStateOf(false) }
                 var queuePlayedError by remember { mutableStateOf<String?>(null) }
-                var lastFmState by remember {
-                    mutableStateOf<LastFmConnectionState>(
-                        if ((application as DeathFmApp).settings.isLastFmConnected) {
-                            LastFmConnectionState.Connected
-                        } else {
-                            LastFmConnectionState.Disconnected
-                        },
-                    )
-                }
-                // Set once getToken() succeeds, needed again when the user
-                // confirms they approved it in the browser - Last.fm's
-                // auth.getSession call takes the same token, not a fresh one.
-                var pendingAuthToken by remember { mutableStateOf<String?>(null) }
 
                 DisposableEffect(Unit) {
                     val sessionToken = SessionToken(this@MainActivity, android.content.ComponentName(this@MainActivity, PlaybackService::class.java))
@@ -168,38 +151,6 @@ class MainActivity : FragmentActivity() {
                 }
 
                 when (screen) {
-                    AppScreen.SETTINGS -> {
-                        val settings = (application as DeathFmApp).settings
-                        SettingsScreen(
-                            settings = settings,
-                            connectionState = lastFmState,
-                            onConnectClicked = {
-                                startLastFmConnect(
-                                    onToken = { token -> pendingAuthToken = token },
-                                    onStateChange = { state -> lastFmState = state },
-                                )
-                            },
-                            onApprovedClicked = {
-                                val token = pendingAuthToken
-                                if (token != null) {
-                                    confirmLastFmApproval(
-                                        token = token,
-                                        onStateChange = { state -> lastFmState = state },
-                                    )
-                                }
-                            },
-                            onCancelConnect = {
-                                pendingAuthToken = null
-                                lastFmState = LastFmConnectionState.Disconnected
-                            },
-                            onDisconnectClicked = {
-                                settings.clearLastFmSession()
-                                lastFmState = LastFmConnectionState.Disconnected
-                            },
-                            onBack = { screen = AppScreen.PLAYER },
-                        )
-                    }
-
                     AppScreen.QUEUE_PLAYED -> {
                         QueuePlayedScreen(
                             isLoading = queuePlayedLoading,
@@ -252,7 +203,6 @@ class MainActivity : FragmentActivity() {
                                     if (c.isPlaying) c.pause() else c.play()
                                 }
                             },
-                            onOpenSettings = { screen = AppScreen.SETTINGS },
                             onOpenQueuePlayed = {
                                 screen = AppScreen.QUEUE_PLAYED
                                 fetchQueuePlayed(
@@ -280,66 +230,6 @@ class MainActivity : FragmentActivity() {
                             },
                         )
                     }
-                }
-            }
-        }
-    }
-
-    /**
-     * Step 1 of Last.fm's desktop-app auth flow: get a token and send the
-     * user to approve it in a browser. Unlike an earlier version of this,
-     * it does NOT assume the user has approved anything yet - it just opens
-     * the browser and reports [LastFmConnectionState.AwaitingApproval];
-     * [confirmLastFmApproval] (step 2) only runs once the user comes back
-     * and explicitly confirms it, via the Settings screen's "I've approved
-     * it" button.
-     */
-    private fun startLastFmConnect(
-        onToken: (String) -> Unit,
-        onStateChange: (LastFmConnectionState) -> Unit,
-    ) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val client = LastFmClient(LastFmCredentials.API_KEY, LastFmCredentials.API_SECRET)
-                val token = client.getToken()
-                val authUrl = client.buildAuthUrl(token)
-                launch(Dispatchers.Main) {
-                    onToken(token)
-                    onStateChange(LastFmConnectionState.AwaitingApproval)
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(authUrl)))
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Last.fm getToken failed", e)
-                launch(Dispatchers.Main) {
-                    onStateChange(LastFmConnectionState.Failed("Couldn't reach Last.fm - try again."))
-                }
-            }
-        }
-    }
-
-    /**
-     * Step 2: called once the user taps "I've approved it". If they didn't
-     * actually approve it in the browser first, auth.getSession fails with
-     * a normal Last.fm API error, which surfaces as
-     * [LastFmConnectionState.Failed] - its "Try again" button restarts from
-     * step 1 rather than retrying this same token, since Last.fm tokens are
-     * single-use/time-limited and a fresh one is safer than assuming this
-     * one is still good.
-     */
-    private fun confirmLastFmApproval(
-        token: String,
-        onStateChange: (LastFmConnectionState) -> Unit,
-    ) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val client = LastFmClient(LastFmCredentials.API_KEY, LastFmCredentials.API_SECRET)
-                val sessionKey = client.getSession(token)
-                (application as DeathFmApp).settings.lastFmSessionKey = sessionKey
-                launch(Dispatchers.Main) { onStateChange(LastFmConnectionState.Connected) }
-            } catch (e: Exception) {
-                Log.w(TAG, "Last.fm getSession failed", e)
-                launch(Dispatchers.Main) {
-                    onStateChange(LastFmConnectionState.Failed("Last.fm hasn't confirmed the approval yet - make sure you approved access in the browser tab, then try again."))
                 }
             }
         }
