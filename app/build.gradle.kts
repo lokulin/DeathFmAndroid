@@ -21,8 +21,8 @@ android {
         applicationId = "com.terraeclectic.deathfm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.4.9"
+        versionCode = 13
+        versionName = "0.5.0"
 
         // The wishlist (like button) talks to a private wishlist server and is
         // compiled in only when local.properties supplies its URL and Cloudflare
@@ -119,11 +119,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
 
-    // For NowPlayingRepository's polling of death.fm's now-playing endpoint,
-    // and LastFmClient's calls to the Audioscrobbler API.
+    // For NowPlayingRepository's polling of death.fm's now-playing endpoint.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // NowPlayingRepository/LastFmScrobbler run on coroutine scopes inside a
+    // NowPlayingRepository runs on a coroutine scope inside a
     // plain Service, not an Activity/ViewModel - lifecycle-runtime-ktx alone
     // doesn't pull this in transitively there.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

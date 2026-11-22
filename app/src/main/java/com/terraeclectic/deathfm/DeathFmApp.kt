@@ -1,7 +1,6 @@
 package com.terraeclectic.deathfm
 
 import android.app.Application
-import com.terraeclectic.deathfm.settings.SettingsStore
 import com.terraeclectic.deathfm.wishlist.SharedPrefsWishlistStorage
 import com.terraeclectic.deathfm.wishlist.RemoteWishlistApi
 import com.terraeclectic.deathfm.wishlist.WishlistRepository
@@ -11,9 +10,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class DeathFmApp : Application() {
-    lateinit var settings: SettingsStore
-        private set
-
     /**
      * The like button's state and delivery queue - null in every build that
      * doesn't carry the private wishlist-server credentials (see
@@ -27,7 +23,6 @@ class DeathFmApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        settings = SettingsStore(this)
 
         if (BuildConfig.WISHLIST_ENABLED) {
             val repository = WishlistRepository(

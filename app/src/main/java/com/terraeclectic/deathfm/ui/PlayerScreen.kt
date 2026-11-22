@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,8 +79,8 @@ import kotlin.math.roundToInt
  * landscape looked odd stretched into the portrait layout) gets a side by
  * side split, artwork on the left and now-playing details on the right,
  * since there's usually not enough height in landscape for a full square
- * plus a stack of text and controls below it. Settings (plus the Cast
- * button next to it) is a small, deliberately quiet icon in the top-right
+ * plus a stack of text and controls below it. The Cast button (and
+ * the like heart) is a small, deliberately quiet icon in the top-right
  * corner in both, rather than competing with the transport control for
  * visual weight.
  */
@@ -98,7 +97,6 @@ fun PlayerScreen(
     trackFetchedAtDeviceMs: Long,
     isPlaying: Boolean,
     onPlayPause: () -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenQueuePlayed: () -> Unit,
     /** Shows the like heart (private builds only - see DeathFmApp.wishlist). */
     likeAvailable: Boolean = false,
@@ -142,8 +140,8 @@ fun PlayerScreen(
                 )
             }
 
-            // Queue/Played: same quiet-icon treatment as Settings, mirrored
-            // to the top-left corner. Phone/tablet only, deliberately not
+            // Queue/Played: same quiet-icon treatment as the Cast button,
+            // in the top-left corner. Phone/tablet only, deliberately not
             // surfaced to Android Auto - see QueuePlayedScreen's doc.
             IconButton(
                 onClick = onOpenQueuePlayed,
@@ -160,7 +158,7 @@ fun PlayerScreen(
                 )
             }
 
-            // Cast + Settings: same quiet-icon treatment, grouped together in
+            // Cast + like: same quiet-icon treatment, grouped together in
             // the top-right corner. Phone/tablet only, same as Queue/Played -
             // Android Auto's head unit isn't what's doing the casting.
             Row(
@@ -181,15 +179,6 @@ fun PlayerScreen(
                             modifier = Modifier.size(24.dp),
                         )
                     }
-                }
-
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                        modifier = Modifier.size(24.dp),
-                    )
                 }
             }
         }
@@ -625,7 +614,6 @@ private fun PlayerScreenPortraitPreview() {
             trackFetchedAtDeviceMs = System.currentTimeMillis(),
             isPlaying = true,
             onPlayPause = {},
-            onOpenSettings = {},
             onOpenQueuePlayed = {},
         )
     }
@@ -646,7 +634,6 @@ private fun PlayerScreenLandscapePreview() {
             trackFetchedAtDeviceMs = System.currentTimeMillis(),
             isPlaying = true,
             onPlayPause = {},
-            onOpenSettings = {},
             onOpenQueuePlayed = {},
         )
     }
