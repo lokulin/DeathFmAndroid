@@ -92,10 +92,15 @@ Open the folder in Android Studio and hit Run, or from the command line:
 
 ## Releasing
 
+Play internal testing: bump `versionCode`/`versionName` in `app/build.gradle.kts`,
+`./gradlew bundleRelease` (signed with the upload key from the `DEATHFM_KEYSTORE_*`
+lines in `local.properties`; a bundle never includes the wishlist, see below), then
+upload `app/build/outputs/bundle/release/app-release.aab` to the internal track with
+`node S:/Projects/claude/tools/play-upload.mjs --key C:/Users/lauch/AndroidSigningKeys/play-service-account.json --package com.terraeclectic.deathfm --aab <file>`.
+
 Pushing an annotated tag matching `v*.*.*` triggers
 `.github/workflows/build-release.yml`, which builds a debug-signed APK
-(there's no release keystore set up yet, since this isn't published
-anywhere) and attaches it to a GitHub Release:
+and attaches it to a GitHub Release:
 
 ```powershell
 git tag -a v0.2.0 -m "v0.2.0 - ..."
@@ -123,7 +128,8 @@ public APK.
   `false`, the strings are empty, `DeathFmApp.wishlist` is `null` and the UI shows no heart.
 - **Never publish or share an APK built with those properties set** - the token is inside
   it. The release workflow builds without them (it has no such secrets), so tagged
-  releases are unaffected.
+  releases are unaffected, and any `bundle*` task (the Play `.aab`) compiles the wishlist
+  off even when they are set, so the Play build has no heart.
 - `wishlist/WishlistRepository.kt` holds the liked set and a queue of changes not yet
   delivered (persisted, latest intent per track wins, oldest-first delivery that stops
   at the first failure), so a like made in a tunnel is sent later. `RemoteWishlistApi`

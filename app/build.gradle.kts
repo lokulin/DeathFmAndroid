@@ -21,18 +21,20 @@ android {
         applicationId = "com.terraeclectic.deathfm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.5.0"
+        versionCode = 14
+        versionName = "0.5.1"
 
         // The wishlist (like button) talks to a private wishlist server and is
         // compiled in only when local.properties supplies its URL and Cloudflare
-        // Access token - i.e. only in the maintainer's own builds. CI and the public
-        // release builds have no such file, so WISHLIST_ENABLED is false and these
-        // fields are empty: nothing private ends up in a released APK.
+        // Access token - i.e. only in the maintainer's own APK builds. CI has no
+        // such file, and an App Bundle (bundle* tasks) only ever goes to Play, so
+        // both get WISHLIST_ENABLED = false and empty fields: nothing private ends
+        // up in a released APK or bundle.
+        val buildingBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(':').startsWith("bundle") }
         val wishlistUrl = localProperties.getProperty("WISHLIST_URL", "")
         val wishlistClientId = localProperties.getProperty("WISHLIST_CF_ACCESS_CLIENT_ID", "")
         val wishlistClientSecret = localProperties.getProperty("WISHLIST_CF_ACCESS_CLIENT_SECRET", "")
-        val wishlistEnabled = wishlistUrl.isNotBlank() && wishlistClientId.isNotBlank() && wishlistClientSecret.isNotBlank()
+        val wishlistEnabled = !buildingBundle && wishlistUrl.isNotBlank() && wishlistClientId.isNotBlank() && wishlistClientSecret.isNotBlank()
         buildConfigField("boolean", "WISHLIST_ENABLED", wishlistEnabled.toString())
         buildConfigField("String", "WISHLIST_URL", "\"${if (wishlistEnabled) wishlistUrl else ""}\"")
         buildConfigField("String", "WISHLIST_CF_ACCESS_CLIENT_ID", "\"${if (wishlistEnabled) wishlistClientId else ""}\"")
