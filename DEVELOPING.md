@@ -138,5 +138,4 @@ public APK.
 - Android Auto: the heart is a Media3 custom-layout `CommandButton` (`COMMAND_TOGGLE_LIKE`);
   the layout is re-published on every track change and like/unlike because there is no toast
   in a car - the icon itself has to change. The track is snapshotted at the moment of the tap.
-  Whether a given head unit shows the button is decided by the car; it has not been verified
-  on a real one yet.
+  Whether a given head unit shows the button is decided by the car.

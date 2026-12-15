@@ -35,23 +35,10 @@ Quick start from the command line:
 See [DEVELOPING.md](DEVELOPING.md) for the full architecture breakdown,
 file-by-file notes, backing API reference, and release process.
 
-## Known bugs
+## Known issues
 
-- No watchdog yet for the "stream gets stuck buffering forever" issue the
-  desktop app's `NowPlayingService.cs` works around - ExoPlayer's own
-  retry/backoff handles ordinary transient errors, but not necessarily a
-  soft stall where the connection stays open without data flowing.
-- There is no Settings screen - no equivalent yet of the desktop app's
-  "start with system"/notification behavior toggles.
-- No Discord Rich Presence - unlike the desktop app, there's no local RPC
-  pipe to talk to on Android, so it's out of scope here entirely.
-
-## Planned features
-
-- Wiring up the other four death.fm network stations (`1980s.fm`,
-  `adagio.fm`, `entranced.fm`, `streamingsoundtracks.com`) - they share the
-  same API shape, so it's mostly a data addition to `Stations.all`.
-- A Play Store listing.
+Tracked privately. No Discord Rich Presence: unlike the desktop app, there's no
+local RPC pipe to talk to on Android, so it's out of scope here.
 
 ## License
 
