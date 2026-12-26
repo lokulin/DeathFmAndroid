@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -277,6 +278,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         nowPlayingRepository.stop()
+        watchdogJob?.cancel()
         mediaSession.release()
         castPlayer?.setSessionAvailabilityListener(null)
         castPlayer?.release()
@@ -301,6 +303,43 @@ class PlaybackService : MediaLibraryService() {
             if (player === currentPlayer && events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
                 if (player.playWhenReady) onResumed(player) else onPaused(player)
             }
+            updateWatchdog()
+        }
+    }
+
+    private val watchdog = BufferingWatchdog()
+    private var watchdogJob: Job? = null
+    private var watchdogDeadlineMs: Long? = null
+
+    /**
+     * ExoPlayer's retries don't necessarily cover a connection that stays open
+     * but delivers nothing, so a stream buffering too long is reopened (see
+     * [BufferingWatchdog] for how long and how often). Local playback only: a
+     * Cast receiver runs its own connection.
+     */
+    private fun updateWatchdog() {
+        val player = localPlayer
+        val now = SystemClock.elapsedRealtime()
+        val deadline = watchdog.update(
+            // Suppressed (e.g. a phone call holds audio focus) is silence on purpose, not a stall.
+            wanted = currentPlayer === player && player.playWhenReady &&
+                player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE,
+            playing = player.isPlaying,
+            buffering = player.playbackState == Player.STATE_BUFFERING,
+            failed = player.playerError != null,
+            nowMs = now,
+        )
+        if (deadline == watchdogDeadlineMs) return
+        watchdogDeadlineMs = deadline
+        watchdogJob?.cancel()
+        if (deadline == null) return
+        watchdogJob = serviceScope.launch {
+            delay(deadline - now)
+            watchdogDeadlineMs = null
+            if (!watchdog.onDeadline(SystemClock.elapsedRealtime())) return@launch
+            Log.w(TAG, "Stuck buffering, restarting the stream")
+            player.stop() // keeps playWhenReady; prepare() opens a new connection
+            player.prepare()
         }
     }
 
