@@ -12,6 +12,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.LibraryParams
@@ -97,6 +99,16 @@ class PlaybackService : MediaLibraryService() {
                 /* handleAudioFocus= */ true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Keeps the CPU and Wi-Fi up while playing or buffering, so the stream and the watchdog's timer
+            // still run with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            // By default a lost connection is retried three times while the buffer still plays, then playback
+            // stops with an error. Retrying for longer keeps it buffering instead, so it picks up when the
+            // network returns and the watchdog decides when to give up.
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(this)
+                    .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(MAX_CONNECTION_RETRIES)),
+            )
             .build()
             .apply {
                 addListener(playerListener)
@@ -312,9 +324,9 @@ class PlaybackService : MediaLibraryService() {
     private var watchdogDeadlineMs: Long? = null
 
     /**
-     * ExoPlayer's retries don't necessarily cover a connection that stays open
-     * but delivers nothing, so a stream buffering too long is reopened (see
-     * [BufferingWatchdog] for how long and how often). Local playback only: a
+     * ExoPlayer's own retries don't cover every stall and never end in a clean
+     * stop, so a stream buffering too long is reopened, and in the end stopped
+     * (see [BufferingWatchdog] for how long and how often). Local playback only: a
      * Cast receiver runs its own connection.
      */
     private fun updateWatchdog() {
@@ -336,10 +348,20 @@ class PlaybackService : MediaLibraryService() {
         watchdogJob = serviceScope.launch {
             delay(deadline - now)
             watchdogDeadlineMs = null
-            if (!watchdog.onDeadline(SystemClock.elapsedRealtime())) return@launch
-            Log.w(TAG, "Stuck buffering, restarting the stream")
-            player.stop() // keeps playWhenReady; prepare() opens a new connection
-            player.prepare()
+            when (watchdog.onDeadline(SystemClock.elapsedRealtime())) {
+                BufferingWatchdog.Action.NONE -> {}
+                BufferingWatchdog.Action.RESTART -> {
+                    Log.w(TAG, "Stuck buffering, restarting the stream")
+                    player.stop() // keeps playWhenReady; prepare() opens a new connection
+                    player.prepare()
+                }
+                BufferingWatchdog.Action.GIVE_UP -> {
+                    // Shows Play again instead of "buffering" for ever, and lets go of the wake lock.
+                    Log.w(TAG, "Still stuck after every restart, stopping")
+                    player.pause()
+                    player.stop()
+                }
+            }
         }
     }
 
@@ -682,6 +704,9 @@ class PlaybackService : MediaLibraryService() {
         private const val LIKED_ID = "browse:liked"
         private const val MAX_UPCOMING = 10
         private const val LIVE_RESUME_RECONNECT_MS = 3_000L
+
+        /** At most 5 s apart, so this outlasts the watchdog's 8 minutes but still ends. */
+        private const val MAX_CONNECTION_RETRIES = 200
         private const val MIME_TYPE_CAST_AUDIO_AAC = "audio/aac"
         const val EXTRA_LENGTH_MS = "com.terraeclectic.deathfm.LENGTH_MS"
         const val EXTRA_ELAPSED_AT_FETCH_MS = "com.terraeclectic.deathfm.ELAPSED_AT_FETCH_MS"

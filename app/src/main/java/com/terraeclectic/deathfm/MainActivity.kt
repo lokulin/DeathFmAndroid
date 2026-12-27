@@ -40,6 +40,10 @@ import kotlinx.coroutines.launch
 
 private enum class AppScreen { PLAYER, QUEUE_PLAYED }
 
+/** Switched on, whether or not audio is coming out: unlike isPlaying, still true while buffering, so the button can stop a stalled stream. */
+private val Player.isOn: Boolean
+    get() = playWhenReady && (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY)
+
 /**
  * Hosts a [MediaController] connected to [PlaybackService] and two Compose
  * screens (player / queue+played) flipped between with plain
@@ -110,7 +114,7 @@ class MainActivity : FragmentActivity() {
                             mediaController.prepare()
                         }
                         fun syncFromPlayer(player: Player) {
-                            isPlaying = player.isPlaying
+                            isPlaying = player.isOn
                             val mediaMetadata = player.mediaMetadata
                             trackTitle = mediaMetadata.title?.toString() ?: Stations.DEATH_FM.displayName
                             trackArtist = mediaMetadata.artist?.toString() ?: ""
@@ -200,7 +204,7 @@ class MainActivity : FragmentActivity() {
                                     // resync: the icon stayed stale until an async Cast status
                                     // round-trip arrived, and a follow-up play() had nothing
                                     // loaded on the receiver to resume.
-                                    if (c.isPlaying) c.pause() else c.play()
+                                    if (c.isOn) c.pause() else c.play()
                                 }
                             },
                             onOpenQueuePlayed = {

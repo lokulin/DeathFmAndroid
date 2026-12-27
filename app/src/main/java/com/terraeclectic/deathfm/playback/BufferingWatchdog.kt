@@ -7,7 +7,8 @@ package com.terraeclectic.deathfm.playback
  * it fires. All times are milliseconds on one monotonic clock.
  *
  * Each restart in a row waits twice as long as the one before, up to
- * [maxDelayMs]; after [maxAttempts] it gives up. The count starts again once
+ * [maxDelayMs]; if the last of [maxAttempts] restarts also stays silent that
+ * long, it gives up. The count starts again once
  * audio plays, or once playback is no longer wanted.
  */
 class BufferingWatchdog(
@@ -30,18 +31,20 @@ class BufferingWatchdog(
             deadlineMs = null
         } else if (!buffering && !(failed && attempts > 0)) {
             deadlineMs = null
-        } else if (deadlineMs == null && attempts < maxAttempts) {
+        } else if (deadlineMs == null && attempts <= maxAttempts) {
             deadlineMs = nowMs + (timeoutMs shl attempts).coerceAtMost(maxDelayMs)
         }
         return deadlineMs
     }
 
-    /** True if the stream should be restarted now. */
-    fun onDeadline(nowMs: Long): Boolean {
-        val deadline = deadlineMs ?: return false
-        if (nowMs < deadline) return false
+    enum class Action { NONE, RESTART, GIVE_UP }
+
+    /** What to do now that the timer fired. After [Action.GIVE_UP] nothing more happens until playback is asked for again. */
+    fun onDeadline(nowMs: Long): Action {
+        val deadline = deadlineMs ?: return Action.NONE
+        if (nowMs < deadline) return Action.NONE
         deadlineMs = null
         attempts++
-        return true
+        return if (attempts > maxAttempts) Action.GIVE_UP else Action.RESTART
     }
 }
