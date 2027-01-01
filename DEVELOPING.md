@@ -140,3 +140,18 @@ public APK.
   the layout is re-published on every track change and like/unlike because there is no toast
   in a car - the icon itself has to change. The track is snapshotted at the moment of the tap.
   Whether a given head unit shows the button is decided by the car.
+
+## When Cast fails silently
+Cast on Android fails with no crash and no visible log. If the picker finds nothing or casting misbehaves, check these first:
+1. `MainActivity` is a `FragmentActivity` and its theme has an AppCompat parent: the picker dialog re-resolves the Activity theme, so wrapping only the button is not enough.
+2. `NEARBY_WIFI_DEVICES` (`neverForLocation`) is granted on API 33+ (`adb shell cmd appops get <pkg>`); without it the picker says "No devices available".
+3. The manifest exports `androidx.mediarouter.media.MediaTransferReceiver`, or the Android 13+ Output Switcher drops routes ("Ignoring invalid provider descriptor: null").
+4. The meta-data key is `OPTIONS_PROVIDER_CLASS_NAME`. The wrong key compiles, and `CastContext.getSharedInstance()` throws inside a try/catch.
+5. `play-services-cast-framework` and `androidx.mediarouter` match; mismatched versions discard valid routes.
+6. `CastPlayer.replaceMediaItem(s)` is really add and remove: call it only when the track changes (a dedicated key, not a data class with timestamps), or every poll rebuffers the receiver.
+7. `setStopReceiverApplicationWhenEndingSession(false)` keeps the radio playing without the phone.
+8. A new receiver App ID takes a long time to reach a registered test device, even after a reboot: wait rather than debug.
+9. Pause with `CastPlayer.pause()/play()`, never `stop()`, which unloads the receiver session.
+10. `CastSession.sendMessage` returns `PendingResult<Status>`, not `Task`; it and `setMessageReceivedCallbacks` run on the main thread. Custom `urn:x-cast:` namespaces need no console registration. Open the channel in `onCastSessionAvailable()`.
+
+To see what discovery is doing, add a raw `MediaRouter.Callback` with `CALLBACK_FLAG_REQUEST_DISCOVERY or CALLBACK_FLAG_PERFORM_ACTIVE_SCAN` and `Log.e`, then remove it. `javap` on the AARs answers API questions faster than the docs site.
